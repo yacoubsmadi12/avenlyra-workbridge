@@ -22,7 +22,13 @@ async function migrate() {
       await connection.query(mediaSql);
       await connection.query("INSERT INTO skillhub_schema_migrations (name) VALUES ('0002_skillhub_video_comments')");
     }
-    console.log("MySQL migration complete: SkillHub tables, media, and comments are ready.");
+    const [portfolioRows] = await connection.query("SELECT name FROM skillhub_schema_migrations WHERE name = '0003_skillhub_employee_portfolio'");
+    if (!(portfolioRows as Array<{ name: string }>).length) {
+      const portfolioSql = await fs.readFile(path.resolve("drizzle/0003_skillhub_employee_portfolio.sql"), "utf8");
+      await connection.query(portfolioSql);
+      await connection.query("INSERT INTO skillhub_schema_migrations (name) VALUES ('0003_skillhub_employee_portfolio')");
+    }
+    console.log("MySQL migration complete: SkillHub tables, media, comments, and employee portfolio are ready.");
   } finally {
     await connection.end();
   }

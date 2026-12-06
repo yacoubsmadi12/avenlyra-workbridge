@@ -1,13 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import { closeDb, getDb } from "./db";
-import { organizations, users, videoCategories, skillVideos, videoComments, notifications, pointTransactions } from "../drizzle/schema";
+import { employeeProfiles, organizations, users, videoCategories, skillVideos, videoComments, notifications, pointTransactions, projectComments, projectMedia, skillProjects } from "../drizzle/schema";
 import { hashPassword } from "./auth/local";
 
 async function seed() {
   const db = await getDb();
   if (!db) throw new Error("DATABASE_URL is required");
 
-  await db.insert(organizations).values({ name: "Avenlyra Demo Organization", slug: "demo", autoApproveVideos: false }).onDuplicateKeyUpdate({ set: { name: "Avenlyra Demo Organization", updatedAt: new Date() } });
+  await db.insert(organizations).values({ name: "Avenlyra WorkBridge Demo Organization", slug: "demo", autoApproveVideos: false }).onDuplicateKeyUpdate({ set: { name: "Avenlyra WorkBridge Demo Organization", updatedAt: new Date() } });
   const organization = (await db.select().from(organizations).where(eq(organizations.slug, "demo")).limit(1))[0];
   if (!organization) throw new Error("Could not create demo organization");
 
@@ -67,9 +67,39 @@ async function seed() {
     const existingComment = (await db.select().from(videoComments).where(and(eq(videoComments.videoId, video.id), eq(videoComments.authorId, seedComment.author.id), eq(videoComments.body, seedComment.body))).limit(1))[0];
     if (!existingComment) await db.insert(videoComments).values({ organizationId: organization.id, videoId: video.id, authorId: seedComment.author.id, body: seedComment.body });
   }
+  const projectSeeds = [
+    { owner: employee, category: "Product & Design", title: "Reframing the customer onboarding journey", summary: "A clearer first-run experience that helped new customers reach value sooner.", description: "I led the discovery, service blueprint, and interaction design for a cross-functional onboarding refresh. The team moved from a fragmented checklist to a guided journey with clear moments of confidence.", role: "Lead product designer", clientContext: "Customer platform", projectYear: "2026", skills: ["Research", "UX", "Journey mapping"], coverUrl: "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1200&q=85", media: [{ type: "image" as const, url: "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1200&q=85", caption: "Workshop with the product team" }, { type: "image" as const, url: "https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1200&q=85", caption: "Mapping the service journey" }] },
+    { owner: mentor, category: "Engineering", title: "Reliable release operations for a growing platform", summary: "A pragmatic operating model for shipping more often without losing confidence.", description: "I partnered with platform and product teams to introduce release health signals, incident-ready checklists, and a calmer handoff between engineering and operations.", role: "Platform engineering lead", clientContext: "Internal developer platform", projectYear: "2025", skills: ["Platform", "Observability", "SRE"], coverUrl: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=85", media: [{ type: "image" as const, url: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=85", caption: "System architecture" }, { type: "video" as const, url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", caption: "Demo walkthrough" }] },
+    { owner: employee, category: "Data & Analytics", title: "Making performance signals useful to every team", summary: "A reporting system that turned scattered metrics into decisions people could act on.", description: "This project created a shared measurement language across product, sales, and support. I shaped the information architecture, dashboard patterns, and enablement sessions.", role: "Analytics product partner", clientContext: "Growth operations", projectYear: "2024", skills: ["Analytics", "Storytelling", "Dashboards"], coverUrl: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=85", media: [{ type: "image" as const, url: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=85", caption: "Dashboard exploration" }] },
+  ];
+  for (const seedProject of projectSeeds) {
+    if (!seedProject.owner || !categories[seedProject.category]) continue;
+    let project = (await db.select().from(skillProjects).where(and(eq(skillProjects.organizationId, organization.id), eq(skillProjects.title, seedProject.title))).limit(1))[0];
+    if (!project) {
+      const result = await db.insert(skillProjects).values({ organizationId: organization.id, ownerId: seedProject.owner.id, categoryId: categories[seedProject.category].id, title: seedProject.title, summary: seedProject.summary, description: seedProject.description, role: seedProject.role, clientContext: seedProject.clientContext, projectYear: seedProject.projectYear, skills: seedProject.skills.join(","), coverUrl: seedProject.coverUrl, status: "approved", isFeatured: seedProject.title.includes("onboarding") });
+      project = (await db.select().from(skillProjects).where(eq(skillProjects.id, Number(result[0].insertId))).limit(1))[0];
+    }
+    if (!project) continue;
+    for (let index = 0; index < seedProject.media.length; index++) {
+      const media = seedProject.media[index];
+      const existingMedia = (await db.select().from(projectMedia).where(and(eq(projectMedia.projectId, project.id), eq(projectMedia.mediaUrl, media.url))).limit(1))[0];
+      if (!existingMedia) await db.insert(projectMedia).values({ organizationId: organization.id, projectId: project.id, mediaType: media.type, mediaUrl: media.url, caption: media.caption, sortOrder: index });
+    }
+  }
+  const onboarding = (await db.select().from(skillProjects).where(and(eq(skillProjects.organizationId, organization.id), eq(skillProjects.title, "Reframing the customer onboarding journey"))).limit(1))[0];
+  if (onboarding && employee) {
+    const body = "The journey map makes the before-and-after especially easy to understand.";
+    const existing = (await db.select().from(projectComments).where(and(eq(projectComments.projectId, onboarding.id), eq(projectComments.authorId, employee.id), eq(projectComments.body, body))).limit(1))[0];
+    if (!existing) await db.insert(projectComments).values({ organizationId: organization.id, projectId: onboarding.id, authorId: employee.id, body });
+  }
+  if (employee) {
+    const existingProfile = (await db.select().from(employeeProfiles).where(and(eq(employeeProfiles.organizationId, organization.id), eq(employeeProfiles.userId, employee.id))).limit(1))[0];
+    if (!existingProfile) await db.insert(employeeProfiles).values({ organizationId: organization.id, userId: employee.id, headline: "Product designer turning complex work into clear experiences", professionalSummary: "Product-minded designer with experience across discovery, systems, and team facilitation.", cvUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", cvFileName: "demo-employee-cv.pdf", cvUpdatedAt: new Date() });
+  }
+
   if (employee) {
     const welcome = (await db.select().from(notifications).where(and(eq(notifications.userId, employee.id), eq(notifications.type, "welcome"))).limit(1))[0];
-    if (!welcome) await db.insert(notifications).values({ organizationId: organization.id, userId: employee.id, type: "welcome", title: "Welcome to SkillHub", body: "Explore the learning feed and complete your first skill path." });
+    if (!welcome) await db.insert(notifications).values({ organizationId: organization.id, userId: employee.id, type: "welcome", title: "Welcome to WorkBridge", body: "Explore employee projects and add your first WorkBridge case study." });
     const bonus = (await db.select().from(pointTransactions).where(and(eq(pointTransactions.userId, employee.id), eq(pointTransactions.activity, "welcome_bonus"))).limit(1))[0];
     if (!bonus) await db.insert(pointTransactions).values({ organizationId: organization.id, userId: employee.id, points: 50, activity: "welcome_bonus" });
   }
@@ -77,7 +107,7 @@ async function seed() {
     const integrationKinds = ["smtp", "sso", "ldap", "file_storage"] as const;
     for (const kind of integrationKinds) await db.execute(`INSERT INTO skillhub_organization_integrations (organization_id, kind, enabled, last_test_status) VALUES (${organization.id}, '${kind}', false, 'not_configured') ON DUPLICATE KEY UPDATE updated_at = CURRENT_TIMESTAMP`);
   }
-  console.log("Seed complete with real SkillHub data for organization: demo");
+  console.log("Seed complete with real SkillHub data and employee portfolio projects for organization: demo");
   console.log("Admin: admin / admin123");
   console.log("Employee: user / user123");
   console.log("Mentor: mentor / DemoMentor123!");

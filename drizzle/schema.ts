@@ -3,6 +3,8 @@ import { boolean, int, json, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex
 export const userRoleValues = ["admin", "employee"] as const;
 export const userStatusValues = ["active", "inactive", "invited"] as const;
 export const videoStatusValues = ["pending", "approved", "rejected", "archived"] as const;
+export const projectStatusValues = ["draft", "pending", "approved", "rejected", "archived"] as const;
+export const projectMediaTypeValues = ["image", "video"] as const;
 export const requestStatusValues = ["pending", "accepted", "declined", "scheduled", "in_progress", "completed", "cancelled"] as const;
 
 export const organizations = mysqlTable("organizations", {
@@ -39,6 +41,19 @@ export const users = mysqlTable("skillhub_users", {
   emailOrgIdx: uniqueIndex("skillhub_users_org_email_idx").on(table.organizationId, table.email),
   usernameOrgIdx: uniqueIndex("skillhub_users_org_username_idx").on(table.organizationId, table.username),
 }));
+
+export const employeeProfiles = mysqlTable("skillhub_employee_profiles", {
+  id: int("id").autoincrement().primaryKey(),
+  organizationId: int("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: int("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  headline: varchar("headline", { length: 220 }),
+  professionalSummary: text("professional_summary"),
+  cvUrl: text("cv_url"),
+  cvFileName: varchar("cv_file_name", { length: 220 }),
+  cvUpdatedAt: timestamp("cv_updated_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+}, table => ({ userOrgIdx: uniqueIndex("skillhub_employee_profiles_org_user_idx").on(table.organizationId, table.userId) }));
 
 export const authSessions = mysqlTable("skillhub_auth_sessions", {
   id: varchar("id", { length: 96 }).primaryKey(),
@@ -84,6 +99,55 @@ export const videoComments = mysqlTable("skillhub_video_comments", {
   id: int("id").autoincrement().primaryKey(),
   organizationId: int("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   videoId: int("video_id").notNull().references(() => skillVideos.id, { onDelete: "cascade" }),
+  authorId: int("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const skillProjects = mysqlTable("skillhub_skill_projects", {
+  id: int("id").autoincrement().primaryKey(),
+  organizationId: int("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  ownerId: int("owner_id").notNull().references(() => users.id),
+  categoryId: int("category_id").references(() => videoCategories.id),
+  title: varchar("title", { length: 220 }).notNull(),
+  summary: varchar("summary", { length: 320 }).notNull(),
+  description: text("description").notNull(),
+  role: varchar("role", { length: 180 }),
+  clientContext: varchar("client_context", { length: 220 }),
+  projectYear: varchar("project_year", { length: 20 }),
+  skills: text("skills"),
+  coverUrl: text("cover_url"),
+  status: mysqlEnum("status", projectStatusValues).default("pending").notNull(),
+  isFeatured: boolean("is_featured").default(false).notNull(),
+  views: int("views").default(0).notNull(),
+  likes: int("likes").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+});
+
+export const projectMedia = mysqlTable("skillhub_project_media", {
+  id: int("id").autoincrement().primaryKey(),
+  organizationId: int("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  projectId: int("project_id").notNull().references(() => skillProjects.id, { onDelete: "cascade" }),
+  mediaType: mysqlEnum("media_type", projectMediaTypeValues).notNull(),
+  mediaUrl: text("media_url").notNull(),
+  caption: varchar("caption", { length: 220 }),
+  sortOrder: int("sort_order").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const savedProjects = mysqlTable("skillhub_saved_projects", {
+  id: int("id").autoincrement().primaryKey(),
+  organizationId: int("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: int("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  projectId: int("project_id").notNull().references(() => skillProjects.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => ({ saveIdx: uniqueIndex("skillhub_saved_projects_user_project_idx").on(table.userId, table.projectId) }));
+
+export const projectComments = mysqlTable("skillhub_project_comments", {
+  id: int("id").autoincrement().primaryKey(),
+  organizationId: int("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  projectId: int("project_id").notNull().references(() => skillProjects.id, { onDelete: "cascade" }),
   authorId: int("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),

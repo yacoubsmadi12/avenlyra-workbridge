@@ -39,24 +39,36 @@ export function useAuth(options?: UseAuthOptions) {
       // backend cookie is cleared by the logout mutation.
       try {
         sessionStorage.removeItem("manus-cookie");
+        localStorage.removeItem("avenlyra-workbridge-demo-user");
       } catch {}
       utils.auth.me.setData(undefined, null);
       await utils.auth.me.invalidate();
     }
   }, [logoutMutation, utils]);
 
+  const localDemoUser = useMemo(() => {
+    try {
+      const raw = localStorage.getItem("avenlyra-workbridge-demo-user");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [meQuery.data]);
+
   const state = useMemo(() => {
+    const resolvedUser = meQuery.data ?? localDemoUser;
     localStorage.setItem(
       "manus-runtime-user-info",
-      JSON.stringify(meQuery.data)
+      JSON.stringify(resolvedUser)
     );
     return {
-      user: meQuery.data ?? null,
-      loading: meQuery.isLoading || logoutMutation.isPending,
+      user: resolvedUser,
+      loading: (meQuery.isLoading && !localDemoUser) || logoutMutation.isPending,
       error: meQuery.error ?? logoutMutation.error ?? null,
-      isAuthenticated: Boolean(meQuery.data),
+      isAuthenticated: Boolean(resolvedUser),
     };
   }, [
+    localDemoUser,
     meQuery.data,
     meQuery.error,
     meQuery.isLoading,

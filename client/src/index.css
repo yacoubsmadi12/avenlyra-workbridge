@@ -312,3 +312,13 @@ h1, h2, h3, h4 { font-family: Manrope, "IBM Plex Sans Arabic", ui-sans-serif, sa
 @keyframes admin-panel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes admin-nav-pop { from { transform: scale(.97); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .admin-embedded, .admin-nav-item.active { animation: none !important; } }
+
+
+/* Avenlyra WorkBridge login composition */
+.workbridge-login { background: radial-gradient(circle at 10% 15%, rgba(17,136,232,.22), transparent 34%), linear-gradient(135deg, #061b31 0%, #062b47 55%, #031323 100%); }
+.workbridge-login-shell { animation: workbridge-enter .55s cubic-bezier(.2,.8,.2,1) both; }
+.workbridge-brand-panel { background: #062b47; }
+.workbridge-reference-image { background-image: url('./assets/workbridge-brand-panel.png'); background-position: center; background-repeat: no-repeat; background-size: cover; }
+@keyframes workbridge-enter { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 1023px) { .workbridge-reference-image { background-size: auto 155%; background-position: 12% 38%; filter: saturate(1.05); } .workbridge-brand-panel { min-height: 230px; background-position: center; } }
+@media (prefers-reduced-motion: reduce) { .workbridge-login-shell { animation: none; } }
