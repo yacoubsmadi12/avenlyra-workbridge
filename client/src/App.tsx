@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { trpc } from "@/lib/trpc";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AlertCircle, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useState } from "react";
 import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
@@ -13,10 +13,101 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { DashboardLayoutSkeleton } from "./components/DashboardLayoutSkeleton";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
-import workbridgeBrandPanel from "./assets/workbridge-brand-panel.png";
 
-function BrandMark() {
-  return <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#1188e8] shadow-[0_0_28px_rgba(17,136,232,.36)]"><div className="relative h-5 w-5 rotate-45 rounded-[6px] border-[3px] border-white"><span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-white" /></div></div>;
+const SKILL_NODES = [
+  { label: "UX Research", x: 118, y: 62, color: "#67E8F9" },
+  { label: "Analytics", x: 478, y: 52, color: "#F9A8D4" },
+  { label: "Leadership", x: 532, y: 168, color: "#FCD34D" },
+  { label: "Engineering", x: 356, y: 262, color: "#6EE7B7" },
+  { label: "Storytelling", x: 82, y: 238, color: "#C4B5FD" },
+] as const;
+
+const EXPLAIN_CARDS = [
+  { step: 1, title: "Share", text: "Publish projects and show your real skills." },
+  { step: 2, title: "Learn", text: "Request a session from a colleague." },
+  { step: 3, title: "Earn", text: "Collect points and climb the levels." },
+  { step: 4, title: "Grow", text: "HR follows activity and progress." },
+] as const;
+
+function SkillConstellation() {
+  const cx = 300;
+  const cy = 158;
+  return (
+    <svg
+      className="wb-constellation h-auto w-full"
+      viewBox="0 0 600 320"
+      role="img"
+      aria-label="Your skills connected around you: UX Research, Analytics, Leadership, Engineering and Storytelling"
+    >
+      <defs>
+        <radialGradient id="wb-you-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#67E8F9" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#67E8F9" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* Faint orbit ellipses */}
+      <ellipse cx={cx} cy={cy} rx="238" ry="118" fill="none" stroke="#C4B5FD" strokeOpacity="0.16" strokeWidth="1" transform="rotate(-12 300 158)" />
+      <ellipse cx={cx} cy={cy} rx="238" ry="118" fill="none" stroke="#67E8F9" strokeOpacity="0.12" strokeWidth="1" transform="rotate(24 300 158)" />
+      <ellipse cx={cx} cy={cy} rx="150" ry="74" fill="none" stroke="#F4F2FF" strokeOpacity="0.08" strokeWidth="1" transform="rotate(-32 300 158)" />
+
+      {/* Flowing connections from center to each skill */}
+      {SKILL_NODES.map(node => (
+        <line
+          key={node.label}
+          className="wb-constellation-line"
+          x1={cx}
+          y1={cy}
+          x2={node.x}
+          y2={node.y}
+          stroke={node.color}
+          strokeOpacity="0.65"
+          strokeWidth="1.6"
+        />
+      ))}
+
+      {/* Central "You" node */}
+      <circle className="wb-halo" cx={cx} cy={cy} r="34" fill="url(#wb-you-glow)" />
+      <circle cx={cx} cy={cy} r="17" fill="#0B0820" stroke="#67E8F9" strokeWidth="2" />
+      <circle className="wb-node-pulse" cx={cx} cy={cy} r="6" fill="#67E8F9" />
+      <text x={cx} y={cy + 42} textAnchor="middle" fill="#F4F2FF" fontSize="15" fontWeight="700" fontFamily="Sora, sans-serif">
+        You
+      </text>
+
+      {/* Skill nodes */}
+      {SKILL_NODES.map((node, i) => (
+        <g key={node.label}>
+          <circle
+            className="wb-node-pulse"
+            cx={node.x}
+            cy={node.y}
+            r="7"
+            fill={node.color}
+            style={{ animationDelay: `${i * 0.45}s` }}
+          />
+          <circle cx={node.x} cy={node.y} r="13" fill="none" stroke={node.color} strokeOpacity="0.35" strokeWidth="1" />
+          <text
+            x={node.x}
+            y={node.y - 20}
+            textAnchor="middle"
+            fill="#F4F2FF"
+            fontSize="13"
+            fontWeight="600"
+            fontFamily="Sora, sans-serif"
+          >
+            {node.label}
+          </text>
+        </g>
+      ))}
+
+      {/* Tiny background stars */}
+      {[
+        [36, 36], [562, 30], [540, 292], [48, 288], [300, 24], [210, 292],
+      ].map(([x, y], i) => (
+        <circle key={i} className="wb-node-pulse" cx={x} cy={y} r="2" fill="#F4F2FF" fillOpacity="0.6" style={{ animationDelay: `${i * 0.3}s` }} />
+      ))}
+    </svg>
+  );
 }
 
 function LoginPage({ error }: { error?: unknown }) {
@@ -40,20 +131,159 @@ function LoginPage({ error }: { error?: unknown }) {
     localLogin.mutate({ email: identifier, password, organizationSlug: "demo" });
   };
   const loginError = error instanceof Error ? error.message : "";
-  return <div className="workbridge-login min-h-screen bg-[#061b31] text-slate-900">
-    <div className="mx-auto flex min-h-screen max-w-[1450px] items-center justify-center p-3 sm:p-6 lg:p-10">
-      <div className="workbridge-login-shell grid w-full max-w-[1167px] overflow-hidden rounded-[24px] bg-white shadow-[0_28px_90px_rgba(0,0,0,.42)] lg:aspect-[2.42] lg:grid-cols-[.67fr_.33fr]">
-        <section className="workbridge-brand-panel relative min-h-[250px] overflow-hidden p-7 text-white sm:p-10 lg:min-h-0 lg:p-0">
-          <img src={workbridgeBrandPanel} alt="Avenlyra WorkBridge" className="absolute inset-0 h-full w-full object-cover" />
-          <div className="relative z-10 flex h-full items-start lg:hidden"><div className="flex items-center gap-3"><BrandMark /><div><div className="text-lg font-bold">Avenlyra</div><div className="text-2xl font-black leading-none text-[#1498f6]">WorkBridge</div></div></div></div>
+  const shownError = loginError || localError;
+
+  return (
+    <div className="wb-login relative min-h-screen overflow-hidden bg-[#0B0820] text-[#F4F2FF]">
+      {/* Night atmosphere: violet glow top-left → bottom, teal glow top-right */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="absolute -left-48 -top-48 h-[36rem] w-[36rem] rounded-full bg-[#7C3AED]/35 blur-[130px]" />
+        <div className="absolute inset-x-0 bottom-0 h-[26rem] bg-gradient-to-t from-[#4C1D95]/30 to-transparent" />
+        <div className="absolute -right-40 -top-40 h-[30rem] w-[30rem] rounded-full bg-[#14B8A6]/25 blur-[130px]" />
+        <div className="absolute inset-0 opacity-[0.10] [background-image:linear-gradient(to_right,rgba(244,242,255,.7)_1px,transparent_1px),linear-gradient(to_bottom,rgba(244,242,255,.7)_1px,transparent_1px)] [background-size:76px_76px] [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_72%)]" />
+      </div>
+
+      <div className="relative mx-auto grid min-h-screen w-full max-w-[1440px] items-center gap-10 px-5 py-10 sm:px-8 lg:grid-cols-[1.08fr_0.92fr] lg:gap-16 lg:px-12 xl:px-16">
+        {/* Right-side form first on mobile via order classes on the grid children */}
+        <section className="order-2 lg:order-1" aria-label="About Avenlyra WorkBridge">
+          <p className="wb-login-rise text-[11px] font-bold uppercase tracking-[0.34em] text-[#67E8F9]">
+            Avenlyra WorkBridge
+          </p>
+          <h1 className="wb-login-rise wb-login-rise-late mt-5 max-w-xl text-4xl font-extrabold leading-[1.08] tracking-[-0.03em] text-[#F4F2FF] sm:text-5xl xl:text-[3.4rem]">
+            Every skill is a star.
+            <br />
+            <span className="bg-gradient-to-r from-[#67E8F9] via-[#C4B5FD] to-[#67E8F9] bg-clip-text text-transparent">
+              Build your constellation.
+            </span>
+          </h1>
+
+          <div className="wb-login-rise wb-login-rise-late mx-auto mt-6 max-w-[560px] lg:mx-0">
+            <SkillConstellation />
+          </div>
+
+          <ul className="mt-8 grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2" aria-label="How Avenlyra WorkBridge works">
+            {EXPLAIN_CARDS.map(card => (
+              <li
+                key={card.step}
+                data-step={card.step}
+                className="wb-explain-card rounded-2xl p-4 backdrop-blur-sm"
+              >
+                <span className="text-[11px] font-bold tracking-[0.2em] text-[#67E8F9]">
+                  {String(card.step).padStart(2, "0")}
+                </span>
+                <span className="mt-1.5 block text-base font-bold text-[#F4F2FF]">{card.title}</span>
+                <span className="mt-1 block text-sm leading-6 text-[#C4B5FD]/85">{card.text}</span>
+              </li>
+            ))}
+          </ul>
         </section>
-        <section className="flex min-h-[590px] items-center justify-center bg-[#fbfdff] p-6 sm:p-10 lg:min-h-0 lg:p-8 xl:p-10">
-          <div className="w-full max-w-[390px]"><div className="mb-8 flex items-center gap-3 lg:hidden"><BrandMark /><div><div className="text-xl font-extrabold tracking-[-.05em] text-[#102f4c]">Avenlyra</div><div className="text-2xl font-black leading-none tracking-[-.06em] text-[#137fd4]">WorkBridge</div></div></div><div className="text-center"><div className="mx-auto mb-5 hidden h-14 w-14 place-items-center rounded-2xl bg-[#e7f4ff] text-[#1388e8] lg:grid"><LockKeyhole className="h-6 w-6" /></div><h2 className="text-3xl font-extrabold tracking-[-.06em] text-[#102f4c]">Welcome Back</h2><p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-slate-500">Request services, collaborate with experts,<br />and get things done.</p></div>{(loginError || localError) && <div className="mt-6 flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{loginError || localError}</span></div>}<form onSubmit={submitLocalLogin} className="mt-7 space-y-4"><div className="relative"><Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input id="identifier" type="text" value={identifier} onChange={event => setIdentifier(event.target.value)} placeholder="Email Address or Username" className="h-12 rounded-xl border-slate-200 bg-white pl-11 text-sm shadow-[0_3px_12px_rgba(26,77,112,.04)]" required /></div><div className="relative"><LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input id="password" type={showPassword ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} placeholder="Password" className="h-12 rounded-xl border-slate-200 bg-white pl-11 pr-11 text-sm shadow-[0_3px_12px_rgba(26,77,112,.04)]" required /><button type="button" onClick={() => setShowPassword(value => !value)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1388e8]" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div><div className="flex items-center justify-between px-1 text-xs text-slate-500"><label className="flex items-center gap-2"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} className="h-4 w-4 rounded border-slate-300 text-[#1388e8]" />Remember Me</label><span className="font-semibold text-[#1767a5]">Forgot Password?</span></div><Button type="submit" disabled={localLogin.isPending} className="h-12 w-full rounded-xl bg-[#147fd4] text-sm font-bold text-white shadow-[0_10px_22px_rgba(20,127,212,.24)] hover:bg-[#0c6dbb]">{localLogin.isPending ? "Signing in…" : "Sign In"}</Button></form><p className="mt-7 text-center text-[10px] leading-5 text-slate-400">Demo access: <strong className="text-slate-600">admin / admin123</strong> or <strong className="text-slate-600">user / user123</strong></p></div>
+
+        <section
+          className="wb-login-rise wb-login-rise-late order-1 w-full max-w-[440px] justify-self-center rounded-[1.75rem] border border-[#C4B5FD]/25 bg-white/[0.06] p-7 shadow-[0_24px_70px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:p-9 lg:order-2 lg:justify-self-end"
+          aria-label="Sign in"
+        >
+          <h2 className="text-3xl font-extrabold tracking-[-0.03em] text-[#F4F2FF]">Welcome back</h2>
+          <p className="mt-2 text-sm leading-6 text-[#C4B5FD]/80">
+            Sign in to continue sharing your skills and following your growth.
+          </p>
+
+          {shownError && (
+            <div
+              role="alert"
+              className="mt-5 flex gap-2.5 rounded-xl border border-rose-300/40 bg-rose-400/10 p-3.5 text-sm leading-6 text-rose-100"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{shownError}</span>
+            </div>
+          )}
+
+          <form onSubmit={submitLocalLogin} className="mt-6 space-y-4" noValidate={false}>
+            <div>
+              <Label htmlFor="identifier" className="mb-1.5 block text-sm font-semibold text-[#F4F2FF]">
+                Email or username
+              </Label>
+              <Input
+                id="identifier"
+                type="text"
+                autoComplete="username"
+                autoFocus
+                value={identifier}
+                onChange={event => setIdentifier(event.target.value)}
+                placeholder="you@company.com"
+                aria-invalid={Boolean(shownError)}
+                aria-describedby={shownError ? "wb-login-error-hint" : undefined}
+                className="wb-login-input h-12 rounded-xl border-[#C4B5FD]/30 bg-[#0B0820]/60 text-sm text-[#F4F2FF] placeholder:text-[#C4B5FD]/50 focus:border-[#67E8F9]"
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-[#F4F2FF]">
+                Password
+              </Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={event => setPassword(event.target.value)}
+                  placeholder="Your password"
+                  aria-invalid={Boolean(shownError)}
+                  aria-describedby={shownError ? "wb-login-error-hint" : undefined}
+                  className="wb-login-input h-12 rounded-xl border-[#C4B5FD]/30 bg-[#0B0820]/60 pr-11 text-sm text-[#F4F2FF] placeholder:text-[#C4B5FD]/50 focus:border-[#67E8F9]"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(value => !value)}
+                  className="wb-login-focus absolute right-3 top-1/2 -translate-y-1/2 rounded-md text-[#C4B5FD] transition hover:text-[#67E8F9]"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1 text-sm">
+              <label className="flex cursor-pointer items-center gap-2 text-[#C4B5FD]/90">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={event => setRemember(event.target.checked)}
+                  className="wb-login-focus h-4 w-4 rounded border-[#C4B5FD]/40 bg-transparent accent-[#67E8F9]"
+                />
+                Remember me
+              </label>
+              <span className="cursor-pointer font-semibold text-[#67E8F9] transition hover:text-[#F4F2FF]">
+                Forgot password?
+              </span>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={localLogin.isPending}
+              className="h-12 w-full rounded-xl bg-gradient-to-r from-[#7C3AED] via-[#8B5CF6] to-[#14B8A6] text-sm font-bold text-white shadow-[0_12px_30px_rgba(124,58,237,0.45)] transition hover:brightness-110 disabled:opacity-70"
+            >
+              {localLogin.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  Signing in…
+                </>
+              ) : (
+                "Sign in"
+              )}
+            </Button>
+          </form>
+
+          <p id="wb-login-error-hint" className="mt-6 border-t border-white/10 pt-5 text-xs leading-5 text-[#C4B5FD]/70">
+            Use the username or email provided by your organization administrator.
+          </p>
         </section>
       </div>
     </div>
-  </div>;
+  );
 }
+
 function Router() {
   return <Switch><Route path="/" component={Home} /><Route path="/404" component={NotFound} /><Route component={NotFound} /></Switch>;
 }
