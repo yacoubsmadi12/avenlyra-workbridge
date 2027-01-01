@@ -1,13 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import { closeDb, getDb } from "./db";
-import { employeeProfiles, organizations, users, videoCategories, skillVideos, videoComments, notifications, pointTransactions, projectComments, projectMedia, skillProjects } from "../drizzle/schema";
+import { employeeProfiles, organizations, users, videoCategories, skillVideos, videoComments, notifications, pointTransactions, projectComments, projectMedia, skillProjects, organizationIntegrations } from "../drizzle/schema";
 import { hashPassword } from "./auth/local";
 
 async function seed() {
   const db = await getDb();
   if (!db) throw new Error("DATABASE_URL is required");
 
-  await db.insert(organizations).values({ name: "Avenlyra WorkBridge Demo Organization", slug: "demo", autoApproveVideos: false }).onDuplicateKeyUpdate({ set: { name: "Avenlyra WorkBridge Demo Organization", updatedAt: new Date() } });
+  await db.insert(organizations).values({ name: "Avenlyra WorkBridge Demo Organization", slug: "demo", autoApproveVideos: false }).onConflictDoUpdate({ target: organizations.slug, set: { name: "Avenlyra WorkBridge Demo Organization", updatedAt: new Date() } });
   const organization = (await db.select().from(organizations).where(eq(organizations.slug, "demo")).limit(1))[0];
   if (!organization) throw new Error("Could not create demo organization");
 
@@ -18,7 +18,7 @@ async function seed() {
   ];
   const seededUsers: Record<string, typeof users.$inferSelect> = {};
   for (const account of accounts) {
-    await db.insert(users).values({ organizationId: organization.id, username: account.username, email: account.email, name: account.name, role: account.role, employeeId: account.employeeId, department: account.department, jobTitle: account.jobTitle, passwordHash: await hashPassword(account.password), status: "active" }).onDuplicateKeyUpdate({ set: { username: account.username, name: account.name, role: account.role, passwordHash: await hashPassword(account.password), status: "active", updatedAt: new Date() } });
+    await db.insert(users).values({ organizationId: organization.id, username: account.username, email: account.email, name: account.name, role: account.role, employeeId: account.employeeId, department: account.department, jobTitle: account.jobTitle, passwordHash: await hashPassword(account.password), status: "active" }).onConflictDoUpdate({ target: [users.organizationId, users.email], set: { username: account.username, name: account.name, role: account.role, passwordHash: await hashPassword(account.password), status: "active", updatedAt: new Date() } });
     const user = (await db.select().from(users).where(and(eq(users.organizationId, organization.id), eq(users.email, account.email))).limit(1))[0];
     if (user) seededUsers[account.email] = user;
   }
@@ -32,7 +32,7 @@ async function seed() {
   ];
   const categories: Record<string, typeof videoCategories.$inferSelect> = {};
   for (const category of categoryRows) {
-    await db.insert(videoCategories).values({ organizationId: organization.id, ...category }).onDuplicateKeyUpdate({ set: { description: category.description, icon: category.icon, accentColor: category.accentColor, displayOrder: category.displayOrder, isActive: true } });
+    await db.insert(videoCategories).values({ organizationId: organization.id, ...category }).onConflictDoUpdate({ target: [videoCategories.organizationId, videoCategories.name], set: { description: category.description, icon: category.icon, accentColor: category.accentColor, displayOrder: category.displayOrder, isActive: true } });
     const row = (await db.select().from(videoCategories).where(and(eq(videoCategories.organizationId, organization.id), eq(videoCategories.name, category.name))).limit(1))[0];
     if (row) categories[category.name] = row;
   }
@@ -76,8 +76,7 @@ async function seed() {
     if (!seedProject.owner || !categories[seedProject.category]) continue;
     let project = (await db.select().from(skillProjects).where(and(eq(skillProjects.organizationId, organization.id), eq(skillProjects.title, seedProject.title))).limit(1))[0];
     if (!project) {
-      const result = await db.insert(skillProjects).values({ organizationId: organization.id, ownerId: seedProject.owner.id, categoryId: categories[seedProject.category].id, title: seedProject.title, summary: seedProject.summary, description: seedProject.description, role: seedProject.role, clientContext: seedProject.clientContext, projectYear: seedProject.projectYear, skills: seedProject.skills.join(","), coverUrl: seedProject.coverUrl, status: "approved", isFeatured: seedProject.title.includes("onboarding") });
-      project = (await db.select().from(skillProjects).where(eq(skillProjects.id, Number(result[0].insertId))).limit(1))[0];
+      const [insertedProject] = await db.insert(skillProjects).values({ organizationId: organization.id, ownerId: seedProject.owner.id, categoryId: categories[seedProject.category].id, title: seedProject.title, summary: seedProject.summary, description: seedProject.description, role: seedProject.role, clientContext: seedProject.clientContext, projectYear: seedProject.projectYear, skills: seedProject.skills.join(","), coverUrl: seedProject.coverUrl, status: "approved", isFeatured: seedProject.title.includes("onboarding") }).returning({ id: skillProjects.id }); project = (await db.select().from(skillProjects).where(eq(skillProjects.id, insertedProject.id)).limit(1))[0];
     }
     if (!project) continue;
     for (let index = 0; index < seedProject.media.length; index++) {
@@ -105,7 +104,7 @@ async function seed() {
   }
   if (admin) {
     const integrationKinds = ["smtp", "sso", "ldap", "file_storage"] as const;
-    for (const kind of integrationKinds) await db.execute(`INSERT INTO skillhub_organization_integrations (organization_id, kind, enabled, last_test_status) VALUES (${organization.id}, '${kind}', false, 'not_configured') ON DUPLICATE KEY UPDATE updated_at = CURRENT_TIMESTAMP`);
+    for (const kind of integrationKinds) await db.insert(organizationIntegrations).values({ organizationId: organization.id, kind, enabled: false, lastTestStatus: "not_configured" }).onConflictDoUpdate({ target: [organizationIntegrations.organizationId, organizationIntegrations.kind], set: { updatedAt: new Date() } });
   }
   console.log("Seed complete with real SkillHub data and employee portfolio projects for organization: demo");
   console.log("Admin: admin / admin123");

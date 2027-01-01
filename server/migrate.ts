@@ -1,36 +1,39 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import mysql from "mysql2/promise";
+import { Pool } from "pg";
 import { ENV } from "./_core/env";
+
+function needsSsl(connectionString: string) {
+  return /supabase\.co|pooler\.supabase\.com|sslmode=require/i.test(connectionString);
+}
 
 async function migrate() {
   if (!ENV.databaseUrl) throw new Error("DATABASE_URL is required");
-  const connection = await mysql.createConnection({ uri: ENV.databaseUrl, multipleStatements: true });
+  const pool = new Pool({
+    connectionString: ENV.databaseUrl,
+    ...(needsSsl(ENV.databaseUrl) ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
+  const client = await pool.connect();
   try {
-    const baseSql = await fs.readFile(path.resolve("drizzle/0000_skillhub_mysql.sql"), "utf8");
-    await connection.query(baseSql);
-    await connection.query("CREATE TABLE IF NOT EXISTS skillhub_schema_migrations (name varchar(120) PRIMARY KEY, applied_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-    const [rows] = await connection.query("SELECT name FROM skillhub_schema_migrations WHERE name = '0001_skillhub_admin_features'");
-    if (!(rows as Array<{ name: string }>).length) {
-      const featureSql = await fs.readFile(path.resolve("drizzle/0001_skillhub_admin_features.sql"), "utf8");
-      await connection.query(featureSql);
-      await connection.query("INSERT INTO skillhub_schema_migrations (name) VALUES ('0001_skillhub_admin_features')");
+    await client.query("CREATE TABLE IF NOT EXISTS skillhub_schema_migrations (name varchar(120) PRIMARY KEY, applied_at timestamp NOT NULL DEFAULT now())");
+    const dir = path.resolve("supabase/migrations");
+    const files = (await fs.readdir(dir)).filter(file => file.endsWith(".sql")).sort();
+    for (const file of files) {
+      const name = file.replace(/\.sql$/, "");
+      const applied = await client.query("SELECT name FROM skillhub_schema_migrations WHERE name = $1", [name]);
+      if (applied.rows.length) {
+        console.log(`Skipping already applied migration: ${name}`);
+        continue;
+      }
+      const sql = await fs.readFile(path.join(dir, file), "utf8");
+      await client.query(sql);
+      await client.query("INSERT INTO skillhub_schema_migrations (name) VALUES ($1)", [name]);
+      console.log(`Applied migration: ${name}`);
     }
-    const [mediaRows] = await connection.query("SELECT name FROM skillhub_schema_migrations WHERE name = '0002_skillhub_video_comments'");
-    if (!(mediaRows as Array<{ name: string }>).length) {
-      const mediaSql = await fs.readFile(path.resolve("drizzle/0002_skillhub_video_comments.sql"), "utf8");
-      await connection.query(mediaSql);
-      await connection.query("INSERT INTO skillhub_schema_migrations (name) VALUES ('0002_skillhub_video_comments')");
-    }
-    const [portfolioRows] = await connection.query("SELECT name FROM skillhub_schema_migrations WHERE name = '0003_skillhub_employee_portfolio'");
-    if (!(portfolioRows as Array<{ name: string }>).length) {
-      const portfolioSql = await fs.readFile(path.resolve("drizzle/0003_skillhub_employee_portfolio.sql"), "utf8");
-      await connection.query(portfolioSql);
-      await connection.query("INSERT INTO skillhub_schema_migrations (name) VALUES ('0003_skillhub_employee_portfolio')");
-    }
-    console.log("MySQL migration complete: SkillHub tables, media, comments, and employee portfolio are ready.");
+    console.log("PostgreSQL migration complete: SkillHub tables are ready.");
   } finally {
-    await connection.end();
+    client.release();
+    await pool.end();
   }
 }
 
