@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { authSessions, organizations, type InsertUser, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { createPostgrestDb } from "./postgrest-db";
 
 let pool: Pool | null = null;
 let _db: any = null;
@@ -12,6 +13,18 @@ function needsSsl(connectionString: string) {
 }
 
 export async function getDb() {
+  // Preferred: Supabase via PostgREST (works from any network; direct
+  // Postgres ports are often blocked by firewalls). Falls back to a direct
+  // pg connection when only DATABASE_URL is configured.
+  if (!_db && ENV.supabaseUrl && ENV.supabaseServiceKey) {
+    try {
+      _db = createPostgrestDb({ url: ENV.supabaseUrl, key: ENV.supabaseServiceKey });
+      return _db;
+    } catch (error) {
+      console.warn("[Database] Failed to init Supabase PostgREST client:", error);
+      _db = null;
+    }
+  }
   const connectionString = ENV.databaseUrl;
   if (!_db && connectionString) {
     try {
@@ -56,13 +69,19 @@ export async function getUserByEmail(email: string, organizationSlug?: string) {
   const db = await getDb();
   if (!db) return undefined;
   const identifier = email.toLowerCase().trim();
-  const conditions = [or(eq(users.email, identifier), eq(users.username, identifier))!];
+  // Prefer an exact email match; fall back to username. (The PostgREST
+  // layer executes OR filters unordered, so query email first explicitly.)
+  const emailConditions = [eq(users.email, identifier)];
+  const orConditions = [or(eq(users.email, identifier), eq(users.username, identifier))!];
   if (organizationSlug) {
     const organization = await getOrganizationBySlug(organizationSlug);
     if (!organization) return undefined;
-    conditions.push(eq(users.organizationId, organization.id));
+    emailConditions.push(eq(users.organizationId, organization.id));
+    orConditions.push(eq(users.organizationId, organization.id));
   }
-  const result = await db.select().from(users).where(and(...conditions)).limit(1);
+  const byEmail = await db.select().from(users).where(and(...emailConditions)).limit(1);
+  if (byEmail[0]) return byEmail[0];
+  const result = await db.select().from(users).where(and(...orConditions)).limit(1);
   return result[0];
 }
 
@@ -75,14 +94,17 @@ export async function createLocalSession(userId: number, sessionId: string, expi
 export async function getUserBySession(sessionId: string) {
   const db = await getDb();
   if (!db) return undefined;
-  const result = await db.select({ user: users, session: authSessions }).from(authSessions).innerJoin(users, eq(authSessions.userId, users.id)).where(eq(authSessions.id, sessionId)).limit(1);
-  const row = result[0];
-  if (!row) return undefined;
-  if (row.session.expiresAt.getTime() <= Date.now()) {
+  // Two-step lookup (session -> user) instead of a SQL join so the same
+  // code works on both the direct pg driver and the PostgREST layer.
+  const sessions = await db.select().from(authSessions).where(eq(authSessions.id, sessionId)).limit(1);
+  const session = sessions[0];
+  if (!session) return undefined;
+  const expiresAt = session.expiresAt instanceof Date ? session.expiresAt : new Date(session.expiresAt);
+  if (expiresAt.getTime() <= Date.now()) {
     await db.delete(authSessions).where(eq(authSessions.id, sessionId));
     return undefined;
   }
-  return row.user;
+  return getUserById(session.userId);
 }
 
 export async function deleteLocalSession(sessionId: string) {
@@ -111,5 +133,5 @@ export async function getUserByOpenId(openId: string) {
 }
 
 export function isDatabaseConfigured() {
-  return Boolean(ENV.databaseUrl);
+  return Boolean(ENV.databaseUrl || (ENV.supabaseUrl && ENV.supabaseServiceKey));
 }
