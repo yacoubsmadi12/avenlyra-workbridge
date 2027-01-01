@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { COOKIE_NAME, LOCAL_SESSION_COOKIE_NAME } from "@shared/const";
+import { COOKIE_NAME, LOCAL_SESSION_COOKIE_NAME } from "../shared/const";
 import { createPasswordSession, hashPassword } from "./auth/local";
 import { deleteLocalSession, getDb, isDatabaseConfigured } from "./db";
 import { getSessionCookieOptions } from "./_core/cookies";

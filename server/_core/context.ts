@@ -1,6 +1,6 @@
 import { parse as parseCookieHeader } from "cookie";
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
-import { LOCAL_SESSION_COOKIE_NAME } from "@shared/const";
+import { LOCAL_SESSION_COOKIE_NAME } from "../../shared/const";
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
 import { sdk } from "./sdk";

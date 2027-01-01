@@ -1,15 +1,17 @@
 import "dotenv/config";
 import { createServer } from "http";
 import { createApp } from "./app";
-import { serveStatic, setupVite } from "./vite";
 
 async function startServer() {
   const app = createApp();
   const server = createServer(app);
-  // development mode uses Vite, production mode uses static files
+  // Development uses Vite (devDependency — imported lazily so production and
+  // the Vercel serverless bundle never load it); production serves static files.
   if (process.env.NODE_ENV === "development") {
+    const { setupVite } = await import("./vite");
     await setupVite(app, server);
   } else {
+    const { serveStatic } = await import("./vite");
     serveStatic(app);
   }
 
