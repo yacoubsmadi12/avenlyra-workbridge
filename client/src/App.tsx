@@ -278,6 +278,30 @@ function LoginPage({ error }: { error?: unknown }) {
           <p id="wb-login-error-hint" className="mt-6 border-t border-white/10 pt-5 text-xs leading-5 text-[#C4B5FD]/70">
             Use the username or email provided by your organization administrator.
           </p>
+
+          <div className="mt-5 rounded-2xl border border-[#67E8F9]/25 bg-[#67E8F9]/[0.06] p-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#67E8F9]">Demo accounts</p>
+            <ul className="mt-3 space-y-2.5 text-xs leading-5 text-[#C4B5FD]/90">
+              <li className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-bold text-[#F4F2FF]">Admin</span>
+                <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-[11px] text-[#67E8F9]">admin</span>
+                <span aria-hidden="true" className="text-[#C4B5FD]/50">/</span>
+                <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-[11px] text-[#67E8F9]">admin123</span>
+              </li>
+              <li className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-bold text-[#F4F2FF]">Employee</span>
+                <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-[11px] text-[#67E8F9]">user</span>
+                <span aria-hidden="true" className="text-[#C4B5FD]/50">/</span>
+                <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-[11px] text-[#67E8F9]">user123</span>
+              </li>
+              <li className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-bold text-[#F4F2FF]">Mentor</span>
+                <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-[11px] text-[#67E8F9]">mentor</span>
+                <span aria-hidden="true" className="text-[#C4B5FD]/50">/</span>
+                <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-[11px] text-[#67E8F9]">DemoMentor123!</span>
+              </li>
+            </ul>
+          </div>
         </section>
       </div>
     </div>
